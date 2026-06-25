@@ -27,18 +27,5 @@ DISABLE_COMMAND_BLOCKLIST=true
   Write-Host "Created .env with a fresh ACTION_TOKEN."
 }
 
-function Import-EnvFile {
-  Get-Content ".env" | ForEach-Object {
-    if ($_ -match "^\s*#" -or $_ -notmatch "=") { return }
-    $name, $value = $_ -split "=", 2
-    [Environment]::SetEnvironmentVariable($name.Trim(), $value.Trim(), "Process")
-  }
-}
-
-while ($true) {
-  Import-EnvFile
-  npm start
-  $exitCode = $LASTEXITCODE
-  Write-Host "Local server exited with code $exitCode. Restarting in $RestartDelaySeconds seconds..."
-  Start-Sleep -Seconds $RestartDelaySeconds
-}
+$env:LOCAL_SERVER_RESTART_DELAY_MS = [string]($RestartDelaySeconds * 1000)
+node scripts/local-supervisor.mjs
