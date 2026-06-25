@@ -1339,7 +1339,8 @@ function buildOpenApi(serverUrl) {
     components: {
       securitySchemes: {
         bearerAuth: { type: "http", scheme: "bearer" }
-      }
+      },
+      schemas: {}
     },
     paths: {
       "/health": {
@@ -1354,7 +1355,7 @@ function buildOpenApi(serverUrl) {
         post: {
           operationId: "fsTools",
           summary: "Use file system tools.",
-          description: "Available tools: list {path, recursive, maxEntries}; read {path, maxBytes}; write {path, content, createDirs}; replace {path, oldText, newText, replaceAll}; mkdir {path}; delete {path, recursive}; applyPatch {patch}.",
+          description: "Tools: list, read, write, replace, mkdir, delete, applyPatch. Pass {tool, arguments}.",
           "x-openai-isConsequential": true,
           security: bearer,
           requestBody: toolRequestBody("One of: list, read, write, replace, mkdir, delete, applyPatch"),
@@ -1365,7 +1366,7 @@ function buildOpenApi(serverUrl) {
         post: {
           operationId: "gitTools",
           summary: "Use git tools.",
-          description: "Available tools: status {cwd, porcelain}; diff {cwd, maxBytes}; log {cwd, maxCount}.",
+          description: "Tools: status, diff, log. Pass {tool, arguments}.",
           "x-openai-isConsequential": false,
           security: bearer,
           requestBody: toolRequestBody("One of: status, diff, log"),
@@ -1376,7 +1377,7 @@ function buildOpenApi(serverUrl) {
         post: {
           operationId: "commandTools",
           summary: "Run PowerShell commands.",
-          description: "Available tools: run {command, cwd, timeoutMs}. This is high risk and can modify the computer.",
+          description: "Tool: run. Runs PowerShell with {command, cwd, timeoutMs}. High risk.",
           "x-openai-isConsequential": true,
           security: bearer,
           requestBody: toolRequestBody("One of: run"),
@@ -1387,7 +1388,7 @@ function buildOpenApi(serverUrl) {
         post: {
           operationId: "systemTools",
           summary: "Use system diagnostic tools.",
-          description: "Available tools: health {}; processes {limit}; startup {}; services {}; ports {}; network {}; diskUsage {path, depth, maxEntries, maxVisited}; toolchain {}.",
+          description: "Tools: health, processes, startup, services, ports, network, diskUsage, toolchain.",
           "x-openai-isConsequential": false,
           security: bearer,
           requestBody: toolRequestBody("One of: health, processes, startup, services, ports, network, diskUsage, toolchain"),
@@ -1398,7 +1399,7 @@ function buildOpenApi(serverUrl) {
         post: {
           operationId: "fileManagerTools",
           summary: "Use file manager tools.",
-          description: "Available tools: search {roots, query, extensions, modifiedAfter, modifiedBefore, maxResults, maxDepth, maxVisited}; metadata {path, includeHash}; recent {roots, extensions, query, maxResults, maxDepth, maxVisited, modifiedAfter, modifiedBefore}; export {path, expiresMinutes, allowLargeFile}; listExports {}; deleteExport {exportId}; cleanupExpiredExports {includeUnexpired}.",
+          description: "Tools: search, metadata, recent, export, listExports, deleteExport, cleanupExpiredExports.",
           "x-openai-isConsequential": true,
           security: bearer,
           requestBody: toolRequestBody("One of: search, metadata, recent, export, listExports, deleteExport, cleanupExpiredExports"),
@@ -1409,7 +1410,7 @@ function buildOpenApi(serverUrl) {
         post: {
           operationId: "projectTools",
           summary: "Use project discovery tools.",
-          description: "Available tools: list {roots, maxDepth, maxResults, includeGitStatus}; inspect {path, includeGitStatus}; gitStatusAll {roots, maxDepth, maxResults}.",
+          description: "Tools: list, inspect, gitStatusAll. Pass {tool, arguments}.",
           "x-openai-isConsequential": false,
           security: bearer,
           requestBody: toolRequestBody("One of: list, inspect, gitStatusAll"),
@@ -1420,7 +1421,7 @@ function buildOpenApi(serverUrl) {
         post: {
           operationId: "taskTools",
           summary: "Use background task tools.",
-          description: "Available tools: start {command, cwd, timeoutMs}; list {}; logs {taskId, maxBytes}; stop {taskId}.",
+          description: "Tools: start, list, logs, stop. Pass {tool, arguments}.",
           "x-openai-isConsequential": true,
           security: bearer,
           requestBody: toolRequestBody("One of: start, list, logs, stop"),
@@ -1431,7 +1432,7 @@ function buildOpenApi(serverUrl) {
         post: {
           operationId: "operationLogTools",
           summary: "Use operation catalog and audit log tools.",
-          description: "Available tools: catalog {}; log {maxEntries}.",
+          description: "Tools: catalog, log. Pass {tool, arguments}.",
           "x-openai-isConsequential": false,
           security: bearer,
           requestBody: toolRequestBody("One of: catalog, log"),
