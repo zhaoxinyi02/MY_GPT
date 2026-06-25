@@ -13,16 +13,31 @@ const ACTION_TOKEN = process.env.ACTION_TOKEN || "";
 const MAX_READ_BYTES = Number(process.env.MAX_READ_BYTES || 200_000);
 const MAX_COMMAND_OUTPUT_BYTES = Number(process.env.MAX_COMMAND_OUTPUT_BYTES || 200_000);
 const COMMAND_TIMEOUT_MS = Number(process.env.COMMAND_TIMEOUT_MS || 30_000);
+const ALLOW_OUTSIDE_WORKSPACE_READ = parseBoolean(process.env.ALLOW_OUTSIDE_WORKSPACE_READ, false);
+const ALLOW_OUTSIDE_WORKSPACE_WRITE = parseBoolean(process.env.ALLOW_OUTSIDE_WORKSPACE_WRITE, false);
+const COMMAND_RESTRICT_TO_WORKSPACE = parseBoolean(process.env.COMMAND_RESTRICT_TO_WORKSPACE, true);
+const DISABLE_COMMAND_BLOCKLIST = parseBoolean(process.env.DISABLE_COMMAND_BLOCKLIST, false);
 const PROTECTED_PATHS = new Set(
   (process.env.PROTECTED_PATHS || ".env,.env.example,.git,cloud_server_key")
     .split(",")
     .map((item) => item.trim().replaceAll("\\", "/").toLowerCase())
     .filter(Boolean)
 );
+const PROTECTED_BASENAMES = new Set(
+  (process.env.PROTECTED_BASENAMES || ".env,.env.example,cloud_server_key")
+    .split(",")
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean)
+);
 
 if (!ACTION_TOKEN || ACTION_TOKEN === "replace-with-a-long-random-token") {
   console.error("ACTION_TOKEN must be set to a long random value.");
   process.exit(1);
+}
+
+function parseBoolean(value, defaultValue) {
+  if (value === undefined || value === "") return defaultValue;
+  return ["1", "true", "yes", "on"].includes(String(value).toLowerCase());
 }
 
 const app = express();
@@ -59,19 +74,37 @@ function requireAuth(req, res, next) {
   res.status(401).json({ error: "Missing or invalid bearer token." });
 }
 
-function resolveInsideWorkspace(inputPath = ".") {
+function resolvePath(inputPath = ".", options = {}) {
+  const { allowOutsideWorkspace = false } = options;
   const normalized = String(inputPath || ".").replaceAll("\\", path.sep);
-  const absolute = path.resolve(WORKSPACE_ROOT, normalized);
+  const absolute = path.isAbsolute(normalized)
+    ? path.resolve(normalized)
+    : path.resolve(WORKSPACE_ROOT, normalized);
   const relative = path.relative(WORKSPACE_ROOT, absolute);
-  if (relative.startsWith("..") || path.isAbsolute(relative)) {
+  if (!allowOutsideWorkspace && (relative.startsWith("..") || path.isAbsolute(relative))) {
     throw new Error(`Path escapes workspace: ${inputPath}`);
   }
   assertNotProtected(absolute);
   return absolute;
 }
 
+function resolveReadPath(inputPath = ".") {
+  return resolvePath(inputPath, { allowOutsideWorkspace: ALLOW_OUTSIDE_WORKSPACE_READ });
+}
+
+function resolveWritePath(inputPath = ".") {
+  return resolvePath(inputPath, { allowOutsideWorkspace: ALLOW_OUTSIDE_WORKSPACE_WRITE });
+}
+
+function resolveCommandCwd(inputPath = ".") {
+  return resolvePath(inputPath, { allowOutsideWorkspace: !COMMAND_RESTRICT_TO_WORKSPACE });
+}
+
 function toWorkspacePath(absolutePath) {
   const relative = path.relative(WORKSPACE_ROOT, absolutePath);
+  if (relative.startsWith("..") || path.isAbsolute(relative)) {
+    return absolutePath;
+  }
   return relative || ".";
 }
 
@@ -80,6 +113,9 @@ function normalizeWorkspacePath(absolutePath) {
 }
 
 function isProtectedPath(absolutePath) {
+  if (PROTECTED_BASENAMES.has(path.basename(absolutePath).toLowerCase())) {
+    return true;
+  }
   const workspacePath = normalizeWorkspacePath(absolutePath);
   return PROTECTED_PATHS.has(workspacePath) || [...PROTECTED_PATHS].some((protectedPath) => {
     return workspacePath.startsWith(`${protectedPath}/`);
@@ -110,6 +146,7 @@ function truncateBuffer(buffer, maxBytes) {
 }
 
 function validateCommand(command) {
+  if (DISABLE_COMMAND_BLOCKLIST) return;
   for (const pattern of dangerousCommandPatterns) {
     if (pattern.test(command)) {
       throw new Error(`Command blocked by safety policy: ${pattern}`);
@@ -178,7 +215,13 @@ app.get("/health", (_req, res) => {
   res.json({
     ok: true,
     workspaceRoot: WORKSPACE_ROOT,
-    process: "local-codex-gpt-action"
+    process: "local-codex-gpt-action",
+    access: {
+      allowOutsideWorkspaceRead: ALLOW_OUTSIDE_WORKSPACE_READ,
+      allowOutsideWorkspaceWrite: ALLOW_OUTSIDE_WORKSPACE_WRITE,
+      commandRestrictToWorkspace: COMMAND_RESTRICT_TO_WORKSPACE,
+      commandBlocklistDisabled: DISABLE_COMMAND_BLOCKLIST
+    }
   });
 });
 
@@ -192,7 +235,7 @@ app.use("/api", requireAuth);
 
 app.post("/api/fs/list", asyncHandler(async (req, res) => {
   const input = listSchema.parse(req.body);
-  const root = resolveInsideWorkspace(input.path);
+  const root = resolveReadPath(input.path);
   const entries = [];
 
   async function walk(dir) {
@@ -220,7 +263,7 @@ app.post("/api/fs/list", asyncHandler(async (req, res) => {
 
 app.post("/api/fs/read", asyncHandler(async (req, res) => {
   const input = readSchema.parse(req.body);
-  const absolute = resolveInsideWorkspace(input.path);
+  const absolute = resolveReadPath(input.path);
   const buffer = await fs.readFile(absolute);
   const { text, truncated } = truncateBuffer(buffer, input.maxBytes || MAX_READ_BYTES);
   res.json({ path: toWorkspacePath(absolute), content: text, truncated, size: buffer.length });
@@ -228,7 +271,7 @@ app.post("/api/fs/read", asyncHandler(async (req, res) => {
 
 app.post("/api/fs/write", asyncHandler(async (req, res) => {
   const input = writeSchema.parse(req.body);
-  const absolute = resolveInsideWorkspace(input.path);
+  const absolute = resolveWritePath(input.path);
   if (input.createDirs) {
     await fs.mkdir(path.dirname(absolute), { recursive: true });
   }
@@ -238,7 +281,7 @@ app.post("/api/fs/write", asyncHandler(async (req, res) => {
 
 app.post("/api/fs/replace", asyncHandler(async (req, res) => {
   const input = replaceSchema.parse(req.body);
-  const absolute = resolveInsideWorkspace(input.path);
+  const absolute = resolveWritePath(input.path);
   const before = await fs.readFile(absolute, "utf8");
   const count = input.replaceAll ? before.split(input.oldText).length - 1 : before.includes(input.oldText) ? 1 : 0;
   if (count === 0) {
@@ -254,14 +297,14 @@ app.post("/api/fs/replace", asyncHandler(async (req, res) => {
 
 app.post("/api/fs/mkdir", asyncHandler(async (req, res) => {
   const input = mkdirSchema.parse(req.body);
-  const absolute = resolveInsideWorkspace(input.path);
+  const absolute = resolveWritePath(input.path);
   await fs.mkdir(absolute, { recursive: true });
   res.json({ ok: true, entry: await statForEntry(absolute) });
 }));
 
 app.post("/api/fs/delete", asyncHandler(async (req, res) => {
   const input = deleteSchema.parse(req.body);
-  const absolute = resolveInsideWorkspace(input.path);
+  const absolute = resolveWritePath(input.path);
   if (absolute === WORKSPACE_ROOT) {
     res.status(400).json({ error: "Refusing to delete the workspace root." });
     return;
@@ -317,7 +360,7 @@ app.post("/api/git/status", asyncHandler(async (req, res) => {
 app.post("/api/command/run", asyncHandler(async (req, res) => {
   const input = commandSchema.parse(req.body);
   validateCommand(input.command);
-  const cwd = resolveInsideWorkspace(input.cwd);
+  const cwd = resolveCommandCwd(input.cwd);
   const timeoutMs = input.timeoutMs || COMMAND_TIMEOUT_MS;
 
   const result = await new Promise((resolve) => {
@@ -392,7 +435,7 @@ function validatePatchPaths(patch) {
     paths.add(filePath);
   }
   for (const filePath of paths) {
-    resolveInsideWorkspace(filePath);
+    resolveWritePath(filePath);
   }
 }
 

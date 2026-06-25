@@ -1,11 +1,11 @@
 # Local Codex GPT Action
 
-This project exposes a token-protected local REST API that a Custom GPT can call through GPT Actions. It lets the GPT work inside a bounded workspace, read and edit files, and run PowerShell commands.
+This project exposes a token-protected local REST API that a Custom GPT can call through GPT Actions. It lets the GPT work on local files and run PowerShell commands on the computer.
 
 ## What It Does
 
-- Lists, reads, writes, edits, creates, and deletes files under `WORKSPACE_ROOT`.
-- Runs PowerShell commands with a bounded working directory, timeout, output limits, and basic dangerous-command blocking.
+- Lists, reads, writes, edits, creates, and deletes files under `WORKSPACE_ROOT`; when enabled, absolute paths outside the workspace are also allowed.
+- Runs PowerShell commands with configurable working-directory restrictions, timeout, output limits, and optional dangerous-command blocking.
 - Applies unified diff patches through `git apply` after path validation.
 - Serves an OpenAPI 3.1 schema at `/openapi.json` for Custom GPT Actions.
 - Provides SSH reverse-tunnel scripts for the Hong Kong server.
@@ -13,11 +13,25 @@ This project exposes a token-protected local REST API that a Custom GPT can call
 ## Security Defaults
 
 - All mutating and command endpoints require a Bearer token.
-- Paths cannot escape `WORKSPACE_ROOT`.
-- `.env`, `.env.example`, `cloud_server_key`, and configured `PROTECTED_PATHS` are hidden from the Action API.
+- By default, paths cannot escape `WORKSPACE_ROOT`; this deployment intentionally enables broader local access in `.env`.
+- `.env`, `.env.example`, `cloud_server_key`, configured `PROTECTED_PATHS`, and configured `PROTECTED_BASENAMES` are hidden from the Action API.
 - The workspace root cannot be deleted.
 - Command output is truncated.
-- Obviously destructive commands are blocked, but this is still powerful. Only use this from a Custom GPT you control.
+- Obviously destructive commands can be blocked by default, but this deployment intentionally disables the command blocklist in `.env`. Only use this from a private GPT you control.
+
+## Access Scope
+
+The current local `.env` is configured for broad control:
+
+```text
+WORKSPACE_ROOT=D:\
+ALLOW_OUTSIDE_WORKSPACE_READ=true
+ALLOW_OUTSIDE_WORKSPACE_WRITE=true
+COMMAND_RESTRICT_TO_WORKSPACE=false
+DISABLE_COMMAND_BLOCKLIST=true
+```
+
+This means the Action can read and write paths across the computer when given absolute paths, and commands can run with arbitrary `cwd` values. The protected basename list still blocks direct Action access to sensitive files such as `.env` and `cloud_server_key`.
 
 ## Local Setup
 
