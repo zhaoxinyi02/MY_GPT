@@ -14,7 +14,7 @@ const MAX_READ_BYTES = Number(process.env.MAX_READ_BYTES || 200_000);
 const MAX_COMMAND_OUTPUT_BYTES = Number(process.env.MAX_COMMAND_OUTPUT_BYTES || 200_000);
 const COMMAND_TIMEOUT_MS = Number(process.env.COMMAND_TIMEOUT_MS || 30_000);
 const PROTECTED_PATHS = new Set(
-  (process.env.PROTECTED_PATHS || ".env,.env.example,cloud_server_key")
+  (process.env.PROTECTED_PATHS || ".env,.env.example,.git,cloud_server_key")
     .split(",")
     .map((item) => item.trim().replaceAll("\\", "/").toLowerCase())
     .filter(Boolean)
@@ -170,6 +170,10 @@ const applyPatchSchema = z.object({
   patch: z.string().min(1).max(500_000)
 });
 
+const gitStatusSchema = z.object({
+  porcelain: z.boolean().default(false)
+});
+
 app.get("/health", (_req, res) => {
   res.json({
     ok: true,
@@ -299,6 +303,17 @@ app.post("/api/fs/apply-patch", asyncHandler(async (req, res) => {
   res.json({ ok: true, ...result });
 }));
 
+app.post("/api/git/status", asyncHandler(async (req, res) => {
+  const input = gitStatusSchema.parse(req.body || {});
+  const args = input.porcelain ? ["status", "--porcelain=v1", "--branch"] : ["status", "--short", "--branch"];
+  const result = await runProcess("git", args, WORKSPACE_ROOT);
+  res.json({
+    ok: result.code === 0,
+    command: `git ${args.join(" ")}`,
+    ...result
+  });
+}));
+
 app.post("/api/command/run", asyncHandler(async (req, res) => {
   const input = commandSchema.parse(req.body);
   validateCommand(input.command);
@@ -339,6 +354,33 @@ app.post("/api/command/run", asyncHandler(async (req, res) => {
 
   res.json({ cwd: toWorkspacePath(cwd), command: input.command, ...result });
 }));
+
+function runProcess(file, args, cwd, stdin = null) {
+  return new Promise((resolve) => {
+    const child = spawn(file, args, { cwd, windowsHide: true });
+    const stdout = [];
+    const stderr = [];
+
+    child.stdout.on("data", (chunk) => stdout.push(Buffer.from(chunk)));
+    child.stderr.on("data", (chunk) => stderr.push(Buffer.from(chunk)));
+    child.on("close", (code, signal) => {
+      const out = truncateBuffer(Buffer.concat(stdout), MAX_COMMAND_OUTPUT_BYTES);
+      const err = truncateBuffer(Buffer.concat(stderr), MAX_COMMAND_OUTPUT_BYTES);
+      resolve({
+        code,
+        signal,
+        stdout: out.text,
+        stderr: err.text,
+        stdoutTruncated: out.truncated,
+        stderrTruncated: err.truncated
+      });
+    });
+
+    if (stdin !== null) {
+      child.stdin.end(stdin);
+    }
+  });
+}
 
 function validatePatchPaths(patch) {
   const paths = new Set();
@@ -401,6 +443,7 @@ function buildOpenApi(serverUrl) {
         get: {
           operationId: "getHealth",
           summary: "Check whether the local action server is online.",
+          "x-openai-isConsequential": false,
           responses: { "200": { description: "Server health." } }
         }
       },
@@ -408,6 +451,7 @@ function buildOpenApi(serverUrl) {
         post: {
           operationId: "listWorkspaceFiles",
           summary: "List files and directories inside the configured workspace.",
+          "x-openai-isConsequential": false,
           security: bearer,
           requestBody: jsonBody({
             type: "object",
@@ -424,6 +468,7 @@ function buildOpenApi(serverUrl) {
         post: {
           operationId: "readWorkspaceFile",
           summary: "Read a UTF-8 file inside the configured workspace.",
+          "x-openai-isConsequential": false,
           security: bearer,
           requestBody: jsonBody({
             type: "object",
@@ -440,6 +485,7 @@ function buildOpenApi(serverUrl) {
         post: {
           operationId: "writeWorkspaceFile",
           summary: "Create or overwrite a UTF-8 file inside the configured workspace.",
+          "x-openai-isConsequential": true,
           security: bearer,
           requestBody: jsonBody({
             type: "object",
@@ -457,6 +503,7 @@ function buildOpenApi(serverUrl) {
         post: {
           operationId: "replaceInWorkspaceFile",
           summary: "Replace exact text inside a UTF-8 workspace file.",
+          "x-openai-isConsequential": true,
           security: bearer,
           requestBody: jsonBody({
             type: "object",
@@ -475,6 +522,7 @@ function buildOpenApi(serverUrl) {
         post: {
           operationId: "makeWorkspaceDirectory",
           summary: "Create a directory inside the configured workspace.",
+          "x-openai-isConsequential": true,
           security: bearer,
           requestBody: jsonBody({
             type: "object",
@@ -488,6 +536,7 @@ function buildOpenApi(serverUrl) {
         post: {
           operationId: "deleteWorkspacePath",
           summary: "Delete a file or directory inside the configured workspace.",
+          "x-openai-isConsequential": true,
           security: bearer,
           requestBody: jsonBody({
             type: "object",
@@ -504,6 +553,7 @@ function buildOpenApi(serverUrl) {
         post: {
           operationId: "applyWorkspacePatch",
           summary: "Apply a unified diff patch inside the configured workspace.",
+          "x-openai-isConsequential": true,
           security: bearer,
           requestBody: jsonBody({
             type: "object",
@@ -515,10 +565,26 @@ function buildOpenApi(serverUrl) {
           responses: { "200": { description: "Patch application result." } }
         }
       },
+      "/api/git/status": {
+        post: {
+          operationId: "getGitStatus",
+          summary: "Get git status for the configured workspace without running arbitrary commands.",
+          "x-openai-isConsequential": false,
+          security: bearer,
+          requestBody: jsonBody({
+            type: "object",
+            properties: {
+              porcelain: { type: "boolean", default: false }
+            }
+          }),
+          responses: { "200": { description: "Git status result." } }
+        }
+      },
       "/api/command/run": {
         post: {
           operationId: "runWorkspaceCommand",
           summary: "Run a PowerShell command inside the configured workspace.",
+          "x-openai-isConsequential": true,
           security: bearer,
           requestBody: jsonBody({
             type: "object",

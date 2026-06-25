@@ -44,6 +44,34 @@ Keep the local server running, then open a second PowerShell window:
 
 This maps the server's `127.0.0.1:18080` to your local `127.0.0.1:8765`.
 
+To check local status:
+
+```powershell
+.\scripts\status.ps1
+```
+
+## Windows Autostart
+
+Install autostart for the local server and the reconnecting SSH tunnel:
+
+```powershell
+.\scripts\install-autostart.ps1
+```
+
+The installer first tries Windows Scheduled Tasks. If local policy denies that, it falls back to Startup folder launchers under your user profile. Both methods start the local API and the SSH tunnel after Windows login.
+
+Remove them later with:
+
+```powershell
+.\scripts\uninstall-autostart.ps1
+```
+
+Autostart logs are written under `tmp/` when the selected startup method supports redirection.
+
+## GPT Action Confirmations
+
+The OpenAPI schema marks read-only operations such as file listing, file reads, health checks, and git status as non-consequential. Mutating operations such as writes, deletes, patch application, and arbitrary command execution remain consequential. ChatGPT may still ask for confirmation depending on its current product policy, but the schema is configured to reduce prompts for safe read-only calls while preserving guardrails for risky actions.
+
 ## HTTPS Requirement
 
 Custom GPT Actions normally need a public HTTPS endpoint. The Hong Kong server IP alone is not enough for a trusted TLS certificate. Point a domain name to `154.12.16.173`, then run:
@@ -99,10 +127,10 @@ If schema import by URL fails, export a copy and paste it into the GPT Builder:
 
 ## Suggested GPT Instructions
 
-Use wording like this in the GPT's Instructions:
+Use the second-version instructions in:
 
 ```text
-You are a coding assistant for my local Windows workspace. Use the available actions to inspect files, edit files, run commands, and debug. Before destructive operations or broad deletes, ask for confirmation. Keep changes scoped to the requested task. Prefer reading files before editing them. After edits, run relevant checks and summarize exactly what changed.
+docs/gpt-instructions-v2.md
 ```
 
 ## API Endpoints
@@ -116,6 +144,7 @@ You are a coding assistant for my local Windows workspace. Use the available act
 - `POST /api/fs/mkdir`
 - `POST /api/fs/delete`
 - `POST /api/fs/apply-patch`
+- `POST /api/git/status`
 - `POST /api/command/run`
 
 ## Notes
