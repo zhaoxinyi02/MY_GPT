@@ -1,0 +1,17 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.log
+tmp/
+*.pem
+*.key
+cloud_server_key
+
+dist/
+build/
+coverage/
+.nyc_output/
+.DS_Store
+npm-debug.log*
+yarn-error.log*
