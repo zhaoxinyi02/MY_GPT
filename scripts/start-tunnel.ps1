@@ -5,7 +5,7 @@ param(
   [int]$RemotePort = 18080,
   [int]$LocalPort = 8765,
   [int]$ReconnectDelaySeconds = 5,
-  [switch]$SkipRemotePortCleanup
+  [switch]$CleanRemotePort
 )
 
 $ErrorActionPreference = "Stop"
@@ -21,7 +21,7 @@ Write-Host "  remote 127.0.0.1:$RemotePort -> local 127.0.0.1:$LocalPort"
 Write-Host "Keep this terminal open while using the GPT Action. The tunnel reconnects automatically."
 
 function Clear-RemoteForwardPort {
-  if ($SkipRemotePortCleanup) {
+  if (-not $CleanRemotePort) {
     return
   }
 
