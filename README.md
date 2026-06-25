@@ -1,12 +1,13 @@
-# Local Codex GPT Action
+# Local Computer Manager Action Runtime
 
-This project exposes a token-protected local REST API that a Custom GPT can call through GPT Actions. It lets the GPT work on local files and run PowerShell commands on the computer.
+This project exposes a token-protected local REST API that a Custom GPT can call through GPT Actions. It is designed as a compact computer manager runtime: GPT Builder sees a small set of category-level Actions, while the server keeps many internal tools behind `{ "tool": "...", "arguments": {} }`.
 
 ## What It Does
 
-- Lists, reads, writes, edits, creates, and deletes files under `WORKSPACE_ROOT`; when enabled, absolute paths outside the workspace are also allowed.
-- Runs PowerShell commands with configurable working-directory restrictions, timeout, output limits, and optional dangerous-command blocking.
-- Applies unified diff patches through `git apply` after path validation.
+- Exposes 9 OpenAPI operations: health plus fs/git/command/system/files/projects/tasks/ops tool routers.
+- Lists, reads, writes, edits, creates, deletes, and patches files.
+- Runs PowerShell commands with timeout and output limits.
+- Provides system diagnostics, recent-file search, metadata, exports, project discovery, background tasks, and operation logs.
 - Serves an OpenAPI 3.1 schema at `/openapi.json` for Custom GPT Actions.
 - Provides SSH reverse-tunnel scripts for the Hong Kong server.
 
@@ -14,7 +15,7 @@ This project exposes a token-protected local REST API that a Custom GPT can call
 
 - All mutating and command endpoints require a Bearer token.
 - By default, paths cannot escape `WORKSPACE_ROOT`; this deployment intentionally enables broader local access in `.env`.
-- `.env`, `.env.example`, `cloud_server_key`, configured `PROTECTED_PATHS`, and configured `PROTECTED_BASENAMES` are hidden from the Action API.
+- `.env`, `.env.example`, `.git`, `.ssh`, `cloud_server_key`, private key extensions, browser cookie/login files, configured `PROTECTED_PATHS`, and configured `PROTECTED_BASENAMES` are hidden from read/export/hash/delete/patch operations.
 - The workspace root cannot be deleted.
 - Command output is truncated.
 - Obviously destructive commands can be blocked by default, but this deployment intentionally disables the command blocklist in `.env`. Only use this from a private GPT you control.
@@ -32,6 +33,42 @@ DISABLE_COMMAND_BLOCKLIST=true
 ```
 
 This means the Action can read and write paths across the computer when given absolute paths, and commands can run with arbitrary `cwd` values. The protected basename list still blocks direct Action access to sensitive files such as `.env` and `cloud_server_key`.
+
+## Runtime API
+
+OpenAPI intentionally exposes category-level operations only:
+
+- `GET /health`
+- `POST /api/tools/fs`
+- `POST /api/tools/git`
+- `POST /api/tools/command`
+- `POST /api/tools/system`
+- `POST /api/tools/files`
+- `POST /api/tools/projects`
+- `POST /api/tools/tasks`
+- `POST /api/tools/ops`
+
+Every category endpoint accepts:
+
+```json
+{
+  "tool": "toolName",
+  "arguments": {}
+}
+```
+
+Important tools:
+
+- `fs`: `list`, `read`, `write`, `replace`, `mkdir`, `delete`, `applyPatch`
+- `git`: `status`, `diff`, `log`
+- `command`: `run`
+- `system`: `health`, `processes`, `startup`, `services`, `ports`, `network`, `diskUsage`, `toolchain`
+- `files`: `search`, `metadata`, `recent`, `export`, `listExports`, `deleteExport`, `cleanupExpiredExports`
+- `projects`: `list`, `inspect`, `gitStatusAll`
+- `tasks`: `start`, `list`, `logs`, `stop`
+- `ops`: `catalog`, `log`
+
+All tool failures return JSON in the shape `{ "ok": false, "error": "...", "code": "..." }`.
 
 ## Local Setup
 
@@ -147,19 +184,31 @@ Use the second-version instructions in:
 docs/gpt-instructions-v2.md
 ```
 
-## API Endpoints
+## Local Validation
 
-- `GET /health`
-- `GET /openapi.json`
-- `POST /api/fs/list`
-- `POST /api/fs/read`
-- `POST /api/fs/write`
-- `POST /api/fs/replace`
-- `POST /api/fs/mkdir`
-- `POST /api/fs/delete`
-- `POST /api/fs/apply-patch`
-- `POST /api/git/status`
-- `POST /api/command/run`
+```powershell
+cd D:\MY_GPT
+npm run check
+```
+
+With the local server running:
+
+```powershell
+$envMap=@{}
+Get-Content .env | % { if ($_ -match '=' -and $_ -notmatch '^\s*#') { $n,$v=$_ -split '=',2; $envMap[$n.Trim()]=$v.Trim() } }
+$headers = @{ Authorization = "Bearer $($envMap['ACTION_TOKEN'])" }
+
+Invoke-RestMethod http://127.0.0.1:8765/health
+
+$body = @{ tool="catalog"; arguments=@{} } | ConvertTo-Json -Depth 5
+Invoke-RestMethod http://127.0.0.1:8765/api/tools/ops -Method Post -Headers $headers -ContentType "application/json" -Body $body
+
+$body = @{ tool="recent"; arguments=@{ roots=@("MY_GPT"); extensions=@("js","md","json"); maxResults=5; maxDepth=3; maxVisited=2000 } } | ConvertTo-Json -Depth 8
+Invoke-RestMethod http://127.0.0.1:8765/api/tools/files -Method Post -Headers $headers -ContentType "application/json" -Body $body
+
+$body = @{ tool="toolchain"; arguments=@{} } | ConvertTo-Json -Depth 5
+Invoke-RestMethod http://127.0.0.1:8765/api/tools/system -Method Post -Headers $headers -ContentType "application/json" -Body $body
+```
 
 ## Notes
 

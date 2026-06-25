@@ -1,8 +1,8 @@
 {
   "name": "local-codex-gpt-action",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
-  "description": "A local, token-protected GPT Action server for file edits and command execution inside a bounded workspace.",
+  "description": "A token-protected local computer manager runtime for GPT Actions.",
   "type": "module",
   "scripts": {
     "dev": "node src/server.js",
