@@ -1307,7 +1307,7 @@ app.listen(PORT, HOST, () => {
   console.log(`Workspace root: ${WORKSPACE_ROOT}`);
 });
 
-function toolRequestBody(description) {
+function toolRequestBody(toolEnum) {
   return {
     required: true,
     content: {
@@ -1315,9 +1315,14 @@ function toolRequestBody(description) {
         schema: {
           type: "object",
           required: ["tool"],
+          additionalProperties: false,
           properties: {
-            tool: { type: "string", description },
-            arguments: { type: "object", additionalProperties: true, default: {} }
+            tool: { type: "string", enum: toolEnum },
+            arguments: {
+              type: "object",
+              description: "Arguments for selected sub-tool",
+              additionalProperties: true
+            }
           }
         }
       }
@@ -1358,7 +1363,7 @@ function buildOpenApi(serverUrl) {
           description: "Tools: list, read, write, replace, mkdir, delete, applyPatch. Pass {tool, arguments}.",
           "x-openai-isConsequential": true,
           security: bearer,
-          requestBody: toolRequestBody("One of: list, read, write, replace, mkdir, delete, applyPatch"),
+          requestBody: toolRequestBody(["list", "read", "write", "replace", "mkdir", "delete", "applyPatch"]),
           responses: json
         }
       },
@@ -1369,7 +1374,7 @@ function buildOpenApi(serverUrl) {
           description: "Tools: status, diff, log. Pass {tool, arguments}.",
           "x-openai-isConsequential": false,
           security: bearer,
-          requestBody: toolRequestBody("One of: status, diff, log"),
+          requestBody: toolRequestBody(["status", "diff", "log"]),
           responses: json
         }
       },
@@ -1380,7 +1385,7 @@ function buildOpenApi(serverUrl) {
           description: "Tool: run. Runs PowerShell with {command, cwd, timeoutMs}. High risk.",
           "x-openai-isConsequential": true,
           security: bearer,
-          requestBody: toolRequestBody("One of: run"),
+          requestBody: toolRequestBody(["run"]),
           responses: json
         }
       },
@@ -1391,7 +1396,7 @@ function buildOpenApi(serverUrl) {
           description: "Tools: health, processes, startup, services, ports, network, diskUsage, toolchain.",
           "x-openai-isConsequential": false,
           security: bearer,
-          requestBody: toolRequestBody("One of: health, processes, startup, services, ports, network, diskUsage, toolchain"),
+          requestBody: toolRequestBody(["health", "processes", "startup", "services", "ports", "network", "diskUsage", "toolchain"]),
           responses: json
         }
       },
@@ -1402,7 +1407,7 @@ function buildOpenApi(serverUrl) {
           description: "Tools: search, metadata, recent, export, listExports, deleteExport, cleanupExpiredExports.",
           "x-openai-isConsequential": true,
           security: bearer,
-          requestBody: toolRequestBody("One of: search, metadata, recent, export, listExports, deleteExport, cleanupExpiredExports"),
+          requestBody: toolRequestBody(["search", "metadata", "recent", "export", "listExports", "deleteExport", "cleanupExpiredExports"]),
           responses: json
         }
       },
@@ -1413,7 +1418,7 @@ function buildOpenApi(serverUrl) {
           description: "Tools: list, inspect, gitStatusAll. Pass {tool, arguments}.",
           "x-openai-isConsequential": false,
           security: bearer,
-          requestBody: toolRequestBody("One of: list, inspect, gitStatusAll"),
+          requestBody: toolRequestBody(["list", "inspect", "gitStatusAll"]),
           responses: json
         }
       },
@@ -1424,7 +1429,7 @@ function buildOpenApi(serverUrl) {
           description: "Tools: start, list, logs, stop. Pass {tool, arguments}.",
           "x-openai-isConsequential": true,
           security: bearer,
-          requestBody: toolRequestBody("One of: start, list, logs, stop"),
+          requestBody: toolRequestBody(["start", "list", "logs", "stop"]),
           responses: json
         }
       },
@@ -1435,7 +1440,7 @@ function buildOpenApi(serverUrl) {
           description: "Tools: catalog, log. Pass {tool, arguments}.",
           "x-openai-isConsequential": false,
           security: bearer,
-          requestBody: toolRequestBody("One of: catalog, log"),
+          requestBody: toolRequestBody(["catalog", "log"]),
           responses: json
         }
       }
