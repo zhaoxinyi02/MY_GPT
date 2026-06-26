@@ -1,6 +1,6 @@
 {
   "name": "local-codex-gpt-action",
-  "version": "0.4.0",
+  "version": "0.5.1",
   "private": true,
   "description": "A token-protected local computer manager runtime for GPT Actions.",
   "type": "module",
@@ -10,6 +10,7 @@
     "check": "node --check src/server.js"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
     "express": "^4.19.2",
     "helmet": "^7.1.0",
     "zod": "^3.23.8"

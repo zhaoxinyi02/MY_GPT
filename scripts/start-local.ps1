@@ -7,13 +7,22 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$bundledNode = Join-Path $repoRoot "bin\node\node.exe"
+$nodeExe = if (Test-Path $bundledNode) { $bundledNode } else { "node" }
+
 if (-not (Test-Path ".env")) {
   $token = & "$PSScriptRoot\new-token.ps1"
+  $mcpSecret = & "$PSScriptRoot\new-token.ps1"
   @"
 PORT=$Port
 HOST=$HostName
 WORKSPACE_ROOT=$WorkspaceRoot
 ACTION_TOKEN=$token
+MCP_PATH_SECRET=$mcpSecret
+ENABLE_MCP=true
+ENABLE_MCP_WRITE_TOOLS=false
+ENABLE_MCP_COMMAND_TOOLS=false
 MAX_READ_BYTES=200000
 MAX_COMMAND_OUTPUT_BYTES=200000
 COMMAND_TIMEOUT_MS=30000
@@ -28,4 +37,4 @@ DISABLE_COMMAND_BLOCKLIST=true
 }
 
 $env:LOCAL_SERVER_RESTART_DELAY_MS = [string]($RestartDelaySeconds * 1000)
-node scripts/local-supervisor.mjs
+& $nodeExe scripts/local-supervisor.mjs

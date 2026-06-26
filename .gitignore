@@ -18,3 +18,5 @@ coverage/
 .DS_Store
 npm-debug.log*
 yarn-error.log*
+__pycache__/
+*.py[cod]

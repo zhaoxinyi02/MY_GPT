@@ -1,6 +1,6 @@
 # Local Computer Manager Action Runtime
 
-This project exposes a token-protected local REST API that a Custom GPT can call through GPT Actions. It is designed as a compact computer manager runtime: GPT Builder sees one explicit `runTool` Action, while the server keeps many internal tools behind `{ "category": "...", "tool": "...", "arguments": {} }`.
+This project exposes a token-protected local REST API that a Custom GPT can call through GPT Actions. It is designed as a compact computer manager runtime: GPT Builder sees one explicit `runTool` Action, while the server keeps many internal tools behind `{ "category": "...", "tool": "...", "argumentsJson": "{}" }`.
 
 ## What It Does
 
@@ -9,6 +9,7 @@ This project exposes a token-protected local REST API that a Custom GPT can call
 - Runs PowerShell commands with timeout and output limits.
 - Provides system diagnostics, recent-file search, metadata, exports, project discovery, background tasks, and operation logs.
 - Serves an OpenAPI 3.1 schema at `/openapi.json` for Custom GPT Actions.
+- Provides a ChatGPT Apps-ready read-only MCP endpoint at a private `/mcp/<secret>` URL.
 - Provides frp tunnel scripts for the Hong Kong server, with the old SSH reverse-tunnel script kept as a fallback.
 
 ## Security Defaults
@@ -36,22 +37,21 @@ This means the Action can read and write paths across the computer when given ab
 
 ## Runtime API
 
-OpenAPI intentionally exposes one tool operation only:
+OpenAPI intentionally exposes one GPT Action operation only:
 
-- `GET /health`
 - `POST /api/tool`
 
-The tool endpoint accepts:
+The GPT Action schema exposes this stable request shape:
 
 ```json
 {
   "category": "files",
   "tool": "toolName",
-  "arguments": {}
+  "argumentsJson": "{}"
 }
 ```
 
-If a client cannot send an object for `arguments`, it may send the same object as a JSON string in `argumentsJson`.
+The backend also accepts an `arguments` object for compatibility, but GPT Builder should use `argumentsJson`.
 
 Important tools:
 
@@ -120,6 +120,45 @@ Autostart logs are written under `tmp/` when the selected startup method support
 ## GPT Action Confirmations
 
 The OpenAPI schema marks `runTool` as consequential because the single endpoint can read, write, edit files, and run commands. ChatGPT may ask for confirmation depending on its current product policy.
+
+## ChatGPT Apps / MCP Preview
+
+This project now has a ChatGPT Apps-ready MCP endpoint protected by a random path secret:
+
+```powershell
+.\scripts\print-mcp-app-config.ps1
+```
+
+Use the printed server URL in ChatGPT's **New app** dialog. If the UI asks for authentication, choose **None**. The URL itself contains a private random path segment from `.env`.
+
+The MCP endpoint currently exposes read-only tools only. Do not expose write or command tools through MCP until OAuth and scoped permissions are implemented.
+
+If the MCP URL is ever exposed, rotate it and restart the local service:
+
+```powershell
+.\scripts\rotate-mcp-secret.ps1 -PrintConfig
+```
+
+## Desktop Control Panel
+
+A Windows desktop control panel is available at:
+
+```text
+dist\MYGPT-ControlPanel.exe
+```
+
+It provides:
+
+- Tray icon background resident mode.
+- Local/public/frp/MCP/GPT Action status checks.
+- Copy and rotate ChatGPT App MCP links.
+- Copy GPT Action OpenAPI link.
+- Toggle MCP, write-file tools, command tools, and local access scope flags.
+- Restart local service and frp.
+- Install or remove Windows login autostart.
+- View recent runtime logs.
+
+After changing feature toggles or rotating the MCP link, restart the local service from the control panel.
 
 ## HTTPS Requirement
 
@@ -198,16 +237,20 @@ $headers = @{ Authorization = "Bearer $($envMap['ACTION_TOKEN'])" }
 
 Invoke-RestMethod http://127.0.0.1:8765/health
 
-$body = @{ category="ops"; tool="catalog"; arguments=@{} } | ConvertTo-Json -Depth 5
+$body = @{ category="ops"; tool="catalog"; argumentsJson="{}" } | ConvertTo-Json -Depth 5
 Invoke-RestMethod http://127.0.0.1:8765/api/tool -Method Post -Headers $headers -ContentType "application/json" -Body $body
 
-$body = @{ category="files"; tool="recent"; arguments=@{ roots=@("MY_GPT"); extensions=@("js","md","json"); maxResults=5; maxDepth=3; maxVisited=2000 } } | ConvertTo-Json -Depth 8
+$body = @{ category="files"; tool="recent"; argumentsJson='{"roots":["MY_GPT"],"extensions":["js","md","json"],"maxResults":5,"maxDepth":3,"maxVisited":2000}' } | ConvertTo-Json -Depth 8
 Invoke-RestMethod http://127.0.0.1:8765/api/tool -Method Post -Headers $headers -ContentType "application/json" -Body $body
 
-$body = @{ category="system"; tool="toolchain"; arguments=@{} } | ConvertTo-Json -Depth 5
+$body = @{ category="system"; tool="toolchain"; argumentsJson="{}" } | ConvertTo-Json -Depth 5
 Invoke-RestMethod http://127.0.0.1:8765/api/tool -Method Post -Headers $headers -ContentType "application/json" -Body $body
 ```
 
 ## Notes
 
-GPT Actions are the right fit for a Custom GPT calling your private API. Apps SDK/MCP is better when you want a ChatGPT app with its own UI component.
+GPT Actions are the current stable path for a Custom GPT calling your private API. ChatGPT Apps / MCP are the better long-term path when you want a native ChatGPT app, tool permissions, and an optional UI component. The recommended upgrade route and current MCP preview status are documented in:
+
+```text
+docs/chatgpt-apps-upgrade-plan.md
+```
