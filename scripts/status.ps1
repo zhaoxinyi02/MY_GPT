@@ -14,7 +14,14 @@ Get-NetTCPConnection -LocalPort 8765 -State Listen -ErrorAction SilentlyContinue
   Format-Table -AutoSize
 
 Write-Host ""
-Write-Host "Tunnel process:"
+Write-Host "frpc process:"
+Get-CimInstance Win32_Process -Filter "name='frpc.exe'" |
+  Where-Object { $_.CommandLine -like '*frpc.toml*' } |
+  Select-Object ProcessId, CommandLine |
+  Format-List
+
+Write-Host ""
+Write-Host "Legacy SSH tunnel process:"
 Get-CimInstance Win32_Process -Filter "name='ssh.exe'" |
   Where-Object { $_.CommandLine -like '*127.0.0.1:18080:127.0.0.1:8765*' } |
   Select-Object ProcessId, CommandLine |

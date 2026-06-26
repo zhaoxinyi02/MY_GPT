@@ -11,16 +11,25 @@ $logsDir = Join-Path $repoRoot "tmp"
 New-Item -ItemType Directory -Force $logsDir | Out-Null
 
 $localScript = Join-Path $PSScriptRoot "start-local.ps1"
-$tunnelScript = Join-Path $PSScriptRoot "start-tunnel.ps1"
+$frpcScript = Join-Path $PSScriptRoot "start-frpc.ps1"
 $startupDir = [Environment]::GetFolderPath("Startup")
 
 function Stop-ExistingActionProcesses {
   Get-CimInstance Win32_Process -Filter "name='powershell.exe'" |
-    Where-Object { $_.CommandLine -like '*start-tunnel.ps1*' -or $_.CommandLine -like '*autostart-tunnel.log*' } |
+    Where-Object {
+      $_.CommandLine -like '*start-tunnel.ps1*' -or
+      $_.CommandLine -like '*autostart-tunnel.log*' -or
+      $_.CommandLine -like '*start-frpc.ps1*' -or
+      $_.CommandLine -like '*autostart-frpc.log*'
+    } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 
   Get-CimInstance Win32_Process -Filter "name='ssh.exe'" |
     Where-Object { $_.CommandLine -like '*127.0.0.1:18080:127.0.0.1:8765*' } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+
+  Get-CimInstance Win32_Process -Filter "name='frpc.exe'" |
+    Where-Object { $_.CommandLine -like '*frpc.toml*' } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 
   Get-NetTCPConnection -LocalPort 8765 -State Listen -ErrorAction SilentlyContinue |
@@ -105,13 +114,13 @@ start "" powershell.exe -WindowStyle Hidden $argument
 function Install-TaskMethod {
   Register-ActionTask -Name "$TaskPrefix-LocalServer" -ScriptPath $localScript -LogName "autostart-local.log"
   Start-Sleep -Seconds 3
-  Register-ActionTask -Name "$TaskPrefix-Tunnel" -ScriptPath $tunnelScript -LogName "autostart-tunnel.log"
+  Register-ActionTask -Name "$TaskPrefix-Frpc" -ScriptPath $frpcScript -LogName "autostart-frpc.log"
 }
 
 function Install-StartupFolderMethod {
   New-StartupLauncher -Name "$TaskPrefix-LocalServer" -ScriptPath $localScript -LogName "autostart-local.log"
   Start-Sleep -Seconds 3
-  New-StartupLauncher -Name "$TaskPrefix-Tunnel" -ScriptPath $tunnelScript -LogName "autostart-tunnel.log"
+  New-StartupLauncher -Name "$TaskPrefix-Frpc" -ScriptPath $frpcScript -LogName "autostart-frpc.log"
 }
 
 Stop-ExistingActionProcesses
@@ -133,4 +142,4 @@ if ($Method -eq "Task") {
 Write-Host ""
 Write-Host "Autostart is installed. Logs:"
 Write-Host "  $logsDir\autostart-local.log"
-Write-Host "  $logsDir\autostart-tunnel.log"
+Write-Host "  $logsDir\autostart-frpc.log"

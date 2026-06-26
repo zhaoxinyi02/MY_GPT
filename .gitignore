@@ -5,6 +5,8 @@ node_modules/
 *.log
 tmp/
 exports/
+bin/
+config/
 *.pem
 *.key
 cloud_server_key

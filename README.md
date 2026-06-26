@@ -9,7 +9,7 @@ This project exposes a token-protected local REST API that a Custom GPT can call
 - Runs PowerShell commands with timeout and output limits.
 - Provides system diagnostics, recent-file search, metadata, exports, project discovery, background tasks, and operation logs.
 - Serves an OpenAPI 3.1 schema at `/openapi.json` for Custom GPT Actions.
-- Provides SSH reverse-tunnel scripts for the Hong Kong server.
+- Provides frp tunnel scripts for the Hong Kong server, with the old SSH reverse-tunnel script kept as a fallback.
 
 ## Security Defaults
 
@@ -85,15 +85,17 @@ Local health check:
 Invoke-RestMethod http://127.0.0.1:8765/health
 ```
 
-## Reverse Tunnel Through The Hong Kong Server
+## frp Tunnel Through The Hong Kong Server
 
-Keep the local server running, then open a second PowerShell window:
+The primary public connection uses frp:
 
 ```powershell
-.\scripts\start-tunnel.ps1
+.\scripts\start-frpc.ps1
 ```
 
-This maps the server's `127.0.0.1:18080` to your local `127.0.0.1:8765`.
+This maps the server's `127.0.0.1:18080` to your local `127.0.0.1:8765`. Nginx on the Hong Kong server proxies `https://gpt.lansuan.cc` to that local server-side port.
+
+The local frp client binary is stored under ignored `bin/frp/`, and the live token config is stored under ignored `config/frpc.toml`.
 
 To check local status:
 
@@ -103,13 +105,13 @@ To check local status:
 
 ## Windows Autostart
 
-Install autostart for the local server and the reconnecting SSH tunnel:
+Install autostart for the local server and the reconnecting frp client:
 
 ```powershell
 .\scripts\install-autostart.ps1
 ```
 
-The installer first tries Windows Scheduled Tasks. If local policy denies that, it falls back to Startup folder launchers under your user profile. Both methods start the local API and the SSH tunnel after Windows login.
+The installer first tries Windows Scheduled Tasks. If local policy denies that, it falls back to Startup folder launchers under your user profile. Both methods start the local API and the frp client after Windows login.
 
 Remove them later with:
 
