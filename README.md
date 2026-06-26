@@ -1,10 +1,10 @@
 # Local Computer Manager Action Runtime
 
-This project exposes a token-protected local REST API that a Custom GPT can call through GPT Actions. It is designed as a compact computer manager runtime: GPT Builder sees a small set of category-level Actions, while the server keeps many internal tools behind `{ "tool": "...", "arguments": {} }`.
+This project exposes a token-protected local REST API that a Custom GPT can call through GPT Actions. It is designed as a compact computer manager runtime: GPT Builder sees one explicit `runTool` Action, while the server keeps many internal tools behind `{ "category": "...", "tool": "...", "arguments": {} }`.
 
 ## What It Does
 
-- Exposes 9 OpenAPI operations: health plus fs/git/command/system/files/projects/tasks/ops tool routers.
+- Exposes 2 OpenAPI operations: health plus one `runTool` router.
 - Lists, reads, writes, edits, creates, deletes, and patches files.
 - Runs PowerShell commands with timeout and output limits.
 - Provides system diagnostics, recent-file search, metadata, exports, project discovery, background tasks, and operation logs.
@@ -36,26 +36,22 @@ This means the Action can read and write paths across the computer when given ab
 
 ## Runtime API
 
-OpenAPI intentionally exposes category-level operations only:
+OpenAPI intentionally exposes one tool operation only:
 
 - `GET /health`
-- `POST /api/tools/fs`
-- `POST /api/tools/git`
-- `POST /api/tools/command`
-- `POST /api/tools/system`
-- `POST /api/tools/files`
-- `POST /api/tools/projects`
-- `POST /api/tools/tasks`
-- `POST /api/tools/ops`
+- `POST /api/tool`
 
-Every category endpoint accepts:
+The tool endpoint accepts:
 
 ```json
 {
+  "category": "files",
   "tool": "toolName",
   "arguments": {}
 }
 ```
+
+If a client cannot send an object for `arguments`, it may send the same object as a JSON string in `argumentsJson`.
 
 Important tools:
 
@@ -123,7 +119,7 @@ Autostart logs are written under `tmp/` when the selected startup method support
 
 ## GPT Action Confirmations
 
-The OpenAPI schema marks read-only operations such as file listing, file reads, health checks, and git status as non-consequential. Mutating operations such as writes, deletes, patch application, and arbitrary command execution remain consequential. ChatGPT may still ask for confirmation depending on its current product policy, but the schema is configured to reduce prompts for safe read-only calls while preserving guardrails for risky actions.
+The OpenAPI schema marks `runTool` as consequential because the single endpoint can read, write, edit files, and run commands. ChatGPT may ask for confirmation depending on its current product policy.
 
 ## HTTPS Requirement
 
@@ -202,14 +198,14 @@ $headers = @{ Authorization = "Bearer $($envMap['ACTION_TOKEN'])" }
 
 Invoke-RestMethod http://127.0.0.1:8765/health
 
-$body = @{ tool="catalog"; arguments=@{} } | ConvertTo-Json -Depth 5
-Invoke-RestMethod http://127.0.0.1:8765/api/tools/ops -Method Post -Headers $headers -ContentType "application/json" -Body $body
+$body = @{ category="ops"; tool="catalog"; arguments=@{} } | ConvertTo-Json -Depth 5
+Invoke-RestMethod http://127.0.0.1:8765/api/tool -Method Post -Headers $headers -ContentType "application/json" -Body $body
 
-$body = @{ tool="recent"; arguments=@{ roots=@("MY_GPT"); extensions=@("js","md","json"); maxResults=5; maxDepth=3; maxVisited=2000 } } | ConvertTo-Json -Depth 8
-Invoke-RestMethod http://127.0.0.1:8765/api/tools/files -Method Post -Headers $headers -ContentType "application/json" -Body $body
+$body = @{ category="files"; tool="recent"; arguments=@{ roots=@("MY_GPT"); extensions=@("js","md","json"); maxResults=5; maxDepth=3; maxVisited=2000 } } | ConvertTo-Json -Depth 8
+Invoke-RestMethod http://127.0.0.1:8765/api/tool -Method Post -Headers $headers -ContentType "application/json" -Body $body
 
-$body = @{ tool="toolchain"; arguments=@{} } | ConvertTo-Json -Depth 5
-Invoke-RestMethod http://127.0.0.1:8765/api/tools/system -Method Post -Headers $headers -ContentType "application/json" -Body $body
+$body = @{ category="system"; tool="toolchain"; arguments=@{} } | ConvertTo-Json -Depth 5
+Invoke-RestMethod http://127.0.0.1:8765/api/tool -Method Post -Headers $headers -ContentType "application/json" -Body $body
 ```
 
 ## Notes

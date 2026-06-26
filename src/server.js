@@ -8,7 +8,7 @@ import express from "express";
 import helmet from "helmet";
 import { z } from "zod";
 
-const VERSION = "0.3.0";
+const VERSION = "0.4.0";
 const PORT = Number(process.env.PORT || 8765);
 const HOST = process.env.HOST || "127.0.0.1";
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || "";
@@ -87,6 +87,13 @@ app.use("/exports", express.static(EXPORTS_DIR, {
 const toolCallSchema = z.object({
   tool: z.string().min(1),
   arguments: z.record(z.any()).default({})
+});
+
+const singleToolCallSchema = z.object({
+  category: z.string().min(1),
+  tool: z.string().min(1),
+  arguments: z.record(z.any()).default({}),
+  argumentsJson: z.string().optional()
 });
 
 const listSchema = z.object({
@@ -1259,6 +1266,19 @@ async function dispatchTool(category, body, ctx = {}) {
   }
 }
 
+async function dispatchSingleTool(body, ctx = {}) {
+  const input = singleToolCallSchema.parse(body || {});
+  let parsedArguments = input.arguments || {};
+  if (input.argumentsJson) {
+    try {
+      parsedArguments = JSON.parse(input.argumentsJson);
+    } catch {
+      return fail("argumentsJson must be valid JSON.", "BAD_ARGUMENTS_JSON");
+    }
+  }
+  return dispatchTool(input.category, { tool: input.tool, arguments: parsedArguments }, ctx);
+}
+
 app.get("/health", asyncHandler(async (_req, res) => {
   res.json(ok({
     version: VERSION,
@@ -1279,6 +1299,11 @@ app.get("/openapi.json", (req, res) => {
 
 app.post("/api/tools/:category", requireAuth, asyncHandler(async (req, res) => {
   const result = await dispatchTool(req.params.category, req.body, { req });
+  res.status(result.ok ? 200 : 400).json(result);
+}));
+
+app.post("/api/tool", requireAuth, asyncHandler(async (req, res) => {
+  const result = await dispatchSingleTool(req.body, { req });
   res.status(result.ok ? 200 : 400).json(result);
 }));
 
@@ -1307,29 +1332,6 @@ app.listen(PORT, HOST, () => {
   console.log(`Workspace root: ${WORKSPACE_ROOT}`);
 });
 
-function toolRequestBody(toolEnum) {
-  return {
-    required: true,
-    content: {
-      "application/json": {
-        schema: {
-          type: "object",
-          required: ["tool"],
-          additionalProperties: false,
-          properties: {
-            tool: { type: "string", enum: toolEnum },
-            arguments: {
-              type: "object",
-              description: "Arguments for selected sub-tool",
-              additionalProperties: true
-            }
-          }
-        }
-      }
-    }
-  };
-}
-
 function buildOpenApi(serverUrl) {
   const bearer = [{ bearerAuth: [] }];
   const json = { "200": { description: "Tool result." } };
@@ -1356,91 +1358,45 @@ function buildOpenApi(serverUrl) {
           responses: { "200": { description: "Runtime health." } }
         }
       },
-      "/api/tools/fs": {
+      "/api/tool": {
         post: {
-          operationId: "fsTools",
-          summary: "Use file system tools.",
-          description: "Tools: list, read, write, replace, mkdir, delete, applyPatch. Pass {tool, arguments}.",
+          operationId: "runTool",
+          summary: "Run one local computer tool.",
+          description: "Single entry point. Use category, tool, and arguments.",
           "x-openai-isConsequential": true,
           security: bearer,
-          requestBody: toolRequestBody(["list", "read", "write", "replace", "mkdir", "delete", "applyPatch"]),
-          responses: json
-        }
-      },
-      "/api/tools/git": {
-        post: {
-          operationId: "gitTools",
-          summary: "Use git tools.",
-          description: "Tools: status, diff, log. Pass {tool, arguments}.",
-          "x-openai-isConsequential": false,
-          security: bearer,
-          requestBody: toolRequestBody(["status", "diff", "log"]),
-          responses: json
-        }
-      },
-      "/api/tools/command": {
-        post: {
-          operationId: "commandTools",
-          summary: "Run PowerShell commands.",
-          description: "Tool: run. Runs PowerShell with {command, cwd, timeoutMs}. High risk.",
-          "x-openai-isConsequential": true,
-          security: bearer,
-          requestBody: toolRequestBody(["run"]),
-          responses: json
-        }
-      },
-      "/api/tools/system": {
-        post: {
-          operationId: "systemTools",
-          summary: "Use system diagnostic tools.",
-          description: "Tools: health, processes, startup, services, ports, network, diskUsage, toolchain.",
-          "x-openai-isConsequential": false,
-          security: bearer,
-          requestBody: toolRequestBody(["health", "processes", "startup", "services", "ports", "network", "diskUsage", "toolchain"]),
-          responses: json
-        }
-      },
-      "/api/tools/files": {
-        post: {
-          operationId: "fileManagerTools",
-          summary: "Use file manager tools.",
-          description: "Tools: search, metadata, recent, export, listExports, deleteExport, cleanupExpiredExports.",
-          "x-openai-isConsequential": true,
-          security: bearer,
-          requestBody: toolRequestBody(["search", "metadata", "recent", "export", "listExports", "deleteExport", "cleanupExpiredExports"]),
-          responses: json
-        }
-      },
-      "/api/tools/projects": {
-        post: {
-          operationId: "projectTools",
-          summary: "Use project discovery tools.",
-          description: "Tools: list, inspect, gitStatusAll. Pass {tool, arguments}.",
-          "x-openai-isConsequential": false,
-          security: bearer,
-          requestBody: toolRequestBody(["list", "inspect", "gitStatusAll"]),
-          responses: json
-        }
-      },
-      "/api/tools/tasks": {
-        post: {
-          operationId: "taskTools",
-          summary: "Use background task tools.",
-          description: "Tools: start, list, logs, stop. Pass {tool, arguments}.",
-          "x-openai-isConsequential": true,
-          security: bearer,
-          requestBody: toolRequestBody(["start", "list", "logs", "stop"]),
-          responses: json
-        }
-      },
-      "/api/tools/ops": {
-        post: {
-          operationId: "operationLogTools",
-          summary: "Use operation catalog and audit log tools.",
-          description: "Tools: catalog, log. Pass {tool, arguments}.",
-          "x-openai-isConsequential": false,
-          security: bearer,
-          requestBody: toolRequestBody(["catalog", "log"]),
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["category", "tool"],
+                  additionalProperties: false,
+                  properties: {
+                    category: {
+                      type: "string",
+                      enum: ["fs", "git", "command", "system", "files", "projects", "tasks", "ops"],
+                      description: "Tool category."
+                    },
+                    tool: {
+                      type: "string",
+                      description: "Tool name inside the selected category."
+                    },
+                    arguments: {
+                      type: "object",
+                      description: "Arguments for the selected tool.",
+                      additionalProperties: true
+                    },
+                    argumentsJson: {
+                      type: "string",
+                      description: "Optional JSON string fallback for arguments."
+                    }
+                  }
+                }
+              }
+            }
+          },
           responses: json
         }
       }
