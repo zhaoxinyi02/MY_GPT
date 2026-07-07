@@ -3,6 +3,7 @@ import json
 import os
 import secrets
 import shutil
+import socket
 import subprocess
 import sys
 import threading
@@ -19,6 +20,8 @@ import pystray
 
 APP_NAME = "MY GPT Control Panel"
 PUBLIC_BASE_URL = "https://gpt.lansuan.cc"
+INSTANCE_LOCK_PORT = 48765
+INSTANCE_SOCKET = None
 
 
 def asset_path(*parts) -> Path:
@@ -185,6 +188,33 @@ def http_json(url: str, headers=None, timeout=8):
     req = Request(url, headers=headers or {})
     with urlopen(req, timeout=timeout) as response:
         return json.loads(response.read().decode("utf-8"))
+
+
+def http_json_retry(url: str, headers=None, timeout=5, attempts=3, delay=1.0):
+    last_error = None
+    for attempt in range(attempts):
+        try:
+            return http_json(url, headers=headers, timeout=timeout)
+        except Exception as exc:
+            last_error = exc
+            if attempt < attempts - 1:
+                time.sleep(delay)
+    raise last_error
+
+
+def acquire_single_instance():
+    global INSTANCE_SOCKET
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 0)
+    try:
+        sock.bind(("127.0.0.1", INSTANCE_LOCK_PORT))
+        sock.listen(1)
+        INSTANCE_SOCKET = sock
+        return True
+    except OSError:
+        sock.close()
+        messagebox.showinfo(APP_NAME, "控制台已经在运行，请从任务栏或托盘打开已有窗口。")
+        return False
 
 
 def read_log_tail(path: Path, max_bytes=24000) -> str:
@@ -677,24 +707,24 @@ class ControlPanel:
         for key in ["local", "public", "frpc", "mcp", "action"]:
             self.set_status(key, "检查中...", "checking")
         try:
-            data = http_json("http://127.0.0.1:8765/health")
+            data = http_json_retry("http://127.0.0.1:8765/health", timeout=4, attempts=4, delay=1.2)
             self.set_status("local", f"正常 v{data.get('version')}  工作区 {data.get('workspaceRoot')}", "ok")
         except Exception as exc:
             self.set_status("local", f"不可达: {exc}", "bad")
         try:
-            data = http_json(f"{PUBLIC_BASE_URL}/health")
+            data = http_json_retry(f"{PUBLIC_BASE_URL}/health", timeout=6, attempts=3, delay=1.5)
             self.set_status("public", f"正常 v{data.get('version')}", "ok")
         except Exception as exc:
             self.set_status("public", f"不可达: {exc}", "bad")
         frpc = powershell("Get-CimInstance Win32_Process -Filter \"name='frpc.exe'\" | Where-Object { $_.CommandLine -like '*frpc.toml*' } | Measure-Object | Select-Object -ExpandProperty Count")
         self.set_status("frpc", "运行中" if frpc.stdout.strip() != "0" else "未运行", "ok" if frpc.stdout.strip() != "0" else "warn")
         try:
-            data = http_json(self.link_vars["mcp"].get())
+            data = http_json_retry(self.link_vars["mcp"].get(), timeout=6, attempts=3, delay=1.5)
             self.set_status("mcp", f"可访问 {data.get('transport')}", "ok")
         except Exception as exc:
             self.set_status("mcp", f"不可达: {exc}", "bad")
         try:
-            data = http_json(f"{PUBLIC_BASE_URL}/openapi.json")
+            data = http_json_retry(f"{PUBLIC_BASE_URL}/openapi.json", timeout=6, attempts=3, delay=1.5)
             self.set_status("action", f"OpenAPI 正常 v{data.get('info', {}).get('version')}", "ok")
         except Exception as exc:
             self.set_status("action", f"不可达: {exc}", "bad")
@@ -806,4 +836,5 @@ class ControlPanel:
 
 
 if __name__ == "__main__":
-    ControlPanel().run()
+    if acquire_single_instance():
+        ControlPanel().run()
