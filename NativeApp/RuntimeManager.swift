@@ -91,7 +91,7 @@ final class RuntimeManager: ObservableObject {
         startServicesIfNeeded()
         Task { await refresh() }
         timer = Timer.scheduledTimer(withTimeInterval: 12, repeats: true) { [weak self] _ in
-            Task { @MainActor in await self?.refresh() }
+            Task { @MainActor [weak self] in await self?.refresh() }
         }
     }
 
