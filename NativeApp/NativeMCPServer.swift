@@ -172,7 +172,7 @@ final class NativeMCPServer: @unchecked Sendable {
                 "protocolVersion": requestedVersion,
                 "capabilities": ["tools": ["listChanged": false]],
                 "serverInfo": [
-                    "name": "mac-mcp", "title": "Mac MCP", "version": "3.0.0",
+                    "name": "mac-mcp", "title": "Mac MCP", "version": "3.0.1",
                     "icons": connectorIcons(config)
                 ],
                 "instructions": "Use these audited tools to inspect and operate this Mac. Mutations are constrained by the active workspace policy."
@@ -531,7 +531,7 @@ final class NativeMCPServer: @unchecked Sendable {
         let disks = ProcessRunner.run("/bin/df", ["-k", "-P"])
         let processes = ProcessRunner.run("/bin/ps", ["-axo", "pid=,user=,%cpu=,rss=,comm=", "-r"])
         return [
-            "ok": true, "version": "3.0.0", "apiVersion": "3.0", "runtime": "native-swift", "workspaceRoot": config.workspace.path,
+            "ok": true, "version": "3.0.1", "apiVersion": "3.0", "runtime": "native-swift", "workspaceRoot": config.workspace.path,
             "host": process.hostName, "platform": "macOS \(process.operatingSystemVersionString) \(machineArchitecture())",
             "uptimeSeconds": process.systemUptime, "memory": ["vmStat": memory.output],
             "disks": disks.output.split(whereSeparator: \.isNewline).prefix(20).map(String.init),

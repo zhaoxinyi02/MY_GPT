@@ -183,7 +183,9 @@ private struct OverviewView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("连接地址").font(.system(size: 14, weight: .semibold))
                     HStack {
-                        Text(runtime.displayMCPURL).font(.system(.body, design: .monospaced)).textSelection(.enabled).lineLimit(1).truncationMode(.middle)
+                        Label(runtime.displayMCPURL, systemImage: "lock.shield.fill")
+                            .font(.body)
+                            .foregroundStyle(.secondary)
                         Spacer()
                         Button("复制", systemImage: "doc.on.doc") { runtime.copyMCPURL() }
                     }
@@ -221,7 +223,9 @@ private struct IntegrationsView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("MCP Server URL").font(.caption).foregroundStyle(.secondary)
                     HStack {
-                        Text(runtime.displayMCPURL).font(.system(.body, design: .monospaced)).textSelection(.enabled).lineLimit(1).truncationMode(.middle)
+                        Label(runtime.displayMCPURL, systemImage: "lock.shield.fill")
+                            .font(.body)
+                            .foregroundStyle(.secondary)
                         Spacer()
                         Button("复制地址", systemImage: "doc.on.doc") { runtime.copyMCPURL() }
                     }

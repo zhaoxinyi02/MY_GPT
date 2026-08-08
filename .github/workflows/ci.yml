@@ -19,7 +19,7 @@ jobs:
       - name: Validate shell scripts
         run: bash -n scripts/*.sh
       - name: Build application
-        run: MAC_MCP_VERSION=3.0.0 MAC_MCP_BUILD=${{ github.run_number }} bash scripts/build-native-app.sh
+        run: MAC_MCP_VERSION=3.0.1 MAC_MCP_BUILD=${{ github.run_number }} bash scripts/build-native-app.sh
       - name: Verify signature and bundle safety
         run: |
           codesign --verify --deep --strict "dist/Mac MCP.app"

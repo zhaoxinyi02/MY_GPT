@@ -6,8 +6,8 @@ BUILD="$ROOT/build/native"
 APP="$ROOT/dist/Mac MCP.app"
 CONTENTS="$APP/Contents"
 SDK="$(xcrun --show-sdk-path)"
-VERSION="${MAC_MCP_VERSION:-3.0.0}"
-BUILD_NUMBER="${MAC_MCP_BUILD:-3}"
+VERSION="${MAC_MCP_VERSION:-3.0.1}"
+BUILD_NUMBER="${MAC_MCP_BUILD:-4}"
 
 bash "$ROOT/scripts/download-frpc.sh"
 

@@ -65,7 +65,7 @@ final class RuntimeManager: ObservableObject {
 
     var displayMCPURL: String {
         guard mcpURL.hasPrefix("https://") else { return mcpURL }
-        return "\(normalizedPublicBaseURL)/mcp/<private-secret>"
+        return "私有连接地址已生成"
     }
 
     private var normalizedPublicBaseURL: String {

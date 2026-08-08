@@ -2,6 +2,14 @@
 
 All notable changes are documented here. This project follows [Semantic Versioning](https://semver.org/).
 
+## [3.0.1] - 2026-08-09
+
+### Changed
+
+- Simplified Chinese is now the default GitHub README
+- The app no longer renders any part of the private MCP URL; the complete address is available only through the copy button
+- Updated the public application screenshot to match the privacy-safe interface
+
 ## [3.0.0] - 2026-08-08
 
 ### Added

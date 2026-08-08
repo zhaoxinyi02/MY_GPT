@@ -1,13 +1,13 @@
 <p align="center">
-  <img src="app/assets/mac-mcp-app.png" width="128" alt="Mac MCP icon">
+  <img src="app/assets/mac-mcp-app.png" width="128" alt="Mac MCP 图标">
 </p>
 
 <h1 align="center">Mac MCP</h1>
 
-<p align="center">A native macOS agent runtime that lets ChatGPT and Claude securely operate your Mac through MCP.</p>
+<p align="center">让 ChatGPT 与 Claude 通过 MCP 安全操作你的 Mac 的原生 Agent Runtime。</p>
 
 <p align="center">
-  <a href="README.zh-CN.md">简体中文</a> · English
+  简体中文 · <a href="README_EN.md">English</a>
 </p>
 
 <p align="center">
@@ -18,84 +18,83 @@
   <img src="https://img.shields.io/badge/Apple%20Silicon-arm64-blue" alt="Apple Silicon">
 </p>
 
-Mac MCP is a self-contained SwiftUI menu-bar application. It bundles a native Streamable HTTP MCP server and `frpc`, then exposes audited file, Git, job, terminal, system, and isolated coding-agent tools to supported AI clients. Python, Node.js, and Homebrew are not required at runtime.
+Mac MCP 是一个自包含的 SwiftUI 菜单栏应用。它内置原生 Streamable HTTP MCP Server 和 `frpc`，向支持 MCP 的 AI 提供经过审计的文件、Git、任务、终端、系统和隔离编码 Agent 工具。运行时不依赖 Python、Node.js 或 Homebrew。
 
-![Mac MCP status overview](docs/images/app-overview.png)
+![Mac MCP 状态总览](docs/images/app-overview.png)
 
 > [!IMPORTANT]
-> Mac MCP controls a real computer. Start with the `safe` or `workspace` permission level, use a long private MCP path secret, and never expose the local server directly to the Internet.
+> Mac MCP 操作的是真实电脑。建议从“安全档”或“工作区档”开始，使用足够长的私有 MCP 路径密钥，绝不要把本地端口直接暴露到公网。
 
-## Highlights
+## 主要能力
 
-- Native SwiftUI application and menu-bar lifecycle
-- ChatGPT and Claude use the same standards-based MCP URL
-- 52 dynamic tools when write and command capabilities are enabled
-- SQLite state and redacted audit logs with file mode `0600`
-- macOS Keychain-backed secret storage
-- Workspace-aware ABAC policy and time-limited unrestricted mode
-- Persistent jobs and PTY sessions
-- Optimistic file writes with SHA-256 checks, dry runs, and backups
-- Codex agent tasks isolated in temporary Git worktrees
-- No generic root shell and no force-push tool
+- 原生 SwiftUI 界面与菜单栏后台运行
+- ChatGPT 和 Claude 共用同一个标准 MCP 地址
+- 开启写入和命令权限后动态提供 52 个工具
+- SQLite 状态库与落盘前脱敏的审计记录，数据库权限 `0600`
+- Secret 存储于 macOS Keychain
+- 工作区 ABAC 策略与限时“无限制档”
+- 可持久化 Job Manager 与 PTY 会话
+- 文件写入支持 SHA-256 并发校验、dry-run 和备份
+- Codex Agent 在临时 Git worktree 中隔离执行
+- 不提供通用 root shell，也不提供 force-push 工具
 
-## Architecture
+## 架构
 
 ```mermaid
 flowchart LR
-    A["ChatGPT / Claude"] -->|"HTTPS MCP"| B["Your domain + Nginx"]
-    B --> C["frps on your public server"]
-    C -->|"TCP + TLS tunnel"| D["Bundled frpc on your Mac"]
-    D --> E["Native MCP runtime on 127.0.0.1:8765"]
-    E --> F["Policy · Audit · Jobs · PTY · Files · Git · Agents"]
+    A["ChatGPT / Claude"] -->|"HTTPS MCP"| B["你的域名 + Nginx"]
+    B --> C["公网服务器上的 frps"]
+    C -->|"TCP + TLS 隧道"| D["Mac MCP 内置 frpc"]
+    D --> E["127.0.0.1:8765 原生 Runtime"]
+    E --> F["策略 · 审计 · 任务 · PTY · 文件 · Git · Agent"]
 ```
 
-## Requirements
+## 必要条件
 
-- Apple Silicon Mac running macOS 13 or newer
-- A Linux server with a public IPv4 address
-- A domain or subdomain with an A record pointing to that server
-- HTTPS with a publicly trusted certificate
-- Inbound TCP ports `80`, `443`, and an frps port such as `7000`
-- ChatGPT or Claude access that supports custom remote MCP connectors
+- Apple Silicon Mac，macOS 13 或更高版本
+- 一台具有公网 IPv4 的 Linux 服务器
+- 一个 A 记录指向该服务器的域名或子域名
+- 受公开信任的 HTTPS 证书
+- 服务器开放 `80`、`443` 和一个 frps 端口，例如 `7000`
+- ChatGPT 或 Claude 账号支持自定义远程 MCP Connector
 
-The public server is required because cloud-hosted ChatGPT and Claude cannot connect to `localhost` or a private LAN address.
+公网服务器不是可选项：云端 ChatGPT 和 Claude 无法访问你的 `localhost` 或家庭局域网地址。
 
-## Install
+## 安装
 
-Download `Mac-MCP-v3.0.0-arm64.zip` from the [latest release](https://github.com/zhaoxinyi02/MY_GPT/releases/latest), extract it, and move `Mac MCP.app` to `/Applications`.
+从 [最新 Release](https://github.com/zhaoxinyi02/MY_GPT/releases/latest) 下载适用于 Apple Silicon 的压缩包，解压后把 `Mac MCP.app` 放入“应用程序”。
 
-The first public build is ad-hoc signed rather than notarized. If macOS blocks it after download:
+首个公开版本使用 ad-hoc 签名，尚未进行 Apple Notarization。如果 macOS 阻止启动：
 
 ```bash
 xattr -dr com.apple.quarantine "/Applications/Mac MCP.app"
 open "/Applications/Mac MCP.app"
 ```
 
-## Recommended setup: ask an agent
+## 推荐配置方式：交给 Agent
 
-The easiest setup is to let a trusted coding agent read the deployment guide and configure the server with you. Give the agent this prompt:
+最省事的方式是让你信任的编码 Agent 阅读教程并陪你完成服务器配置。把下面这段话发给 Agent：
 
 ```text
-Read https://raw.githubusercontent.com/zhaoxinyi02/MY_GPT/master/docs/SETUP.md
-and help me deploy Mac MCP end to end. Ask me for every required value before
-changing anything. Never print or commit my private keys, frp token, or MCP path
-secret. Back up existing server configuration and verify each layer after setup.
+请阅读 https://raw.githubusercontent.com/zhaoxinyi02/MY_GPT/master/docs/SETUP.zh-CN.md
+并帮我从零部署 Mac MCP。任何修改前先向我询问缺少的参数；不要输出、提交或上传
+我的 SSH 私钥、frp Token 和 MCP 路径密钥；修改服务器配置前先备份，并逐层验证部署结果。
 ```
 
-You will still need to provide your own server IP, SSH connection details, domain, workspace path, and desired permission level. See the complete [English setup guide](docs/SETUP.md) or [简体中文配置教程](docs/SETUP.zh-CN.md).
+你仍需自行提供公网服务器 IP、SSH 连接信息、域名、Mac 工作区路径和希望使用的权限档位。完整步骤见[简体中文配置教程](docs/SETUP.zh-CN.md)，英文版见 [Setup Guide](docs/SETUP.md)。
 
-## Connect clients
+## 连接 ChatGPT 与 Claude
 
-After the app shows four green status indicators, copy the MCP URL from the app.
+应用四项状态全部变绿后，点击“复制”获取完整 MCP 地址。
 
-- **ChatGPT:** Settings → Apps & Connectors → Advanced settings → Developer mode → Create app. Set Server URL to the copied URL and Authentication to `None`.
-- **Claude:** Settings → Connectors → Add custom connector. Name it `Mac MCP`, paste the URL, and leave OAuth fields empty.
+- **ChatGPT：**设置 → Apps & Connectors → Advanced settings → Developer mode → Create app。Server URL 填复制的地址，Authentication 选择 `None`。
+- **Claude：**Settings → Connectors → Add custom connector。名称填写 `Mac MCP`，粘贴地址，OAuth 相关字段留空。
 
-The random path segment is a bearer credential. Do not share screenshots containing the full URL. Disconnect and reconnect a client after changing the URL or tool set.
+URL 中的随机路径相当于 Bearer 凭据，不要分享包含完整地址的截图。修改地址或工具列表后，需要在客户端断开并重新连接。
 
-## Build from source
+## 从源码构建
 
-Requirements: Xcode command-line tools and an Internet connection for the pinned `frpc` download.
+需要 Xcode Command Line Tools，以及用于下载锁定版本 `frpc` 的网络连接。
 
 ```bash
 git clone https://github.com/zhaoxinyi02/MY_GPT.git
@@ -104,12 +103,12 @@ bash scripts/build-native-app.sh
 ditto "dist/Mac MCP.app" "/Applications/Mac MCP.app"
 ```
 
-The build script verifies the SHA-256 checksum of `frpc` v0.70.0 and never bundles your local `.env`, server address, or token.
+构建脚本会校验 `frpc` v0.70.0 的 SHA-256，且不会把你本机的 `.env`、服务器地址或 Token 打入安装包。
 
-## Security
+## 安全与参与
 
-Read [SECURITY.md](SECURITY.md) before enabling mutation or command tools. The dedicated `_macmcp_agent` account and UID-based `pf` rules are reported as active only when they are actually configured. See [CONTRIBUTING.md](CONTRIBUTING.md) for development and pull requests.
+开启写入或命令工具前请阅读 [SECURITY.md](SECURITY.md)。独立 `_macmcp_agent` 账户和 UID `pf` 规则只有真正配置后才会显示为生效。参与开发、提交 Issue 或 PR 请查看 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
-## License
+## 开源许可
 
-Mac MCP is released under the [MIT License](LICENSE). Bundled frp components retain their upstream Apache-2.0 license; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Mac MCP 使用 [MIT License](LICENSE)。内置 frp 保留上游 Apache-2.0 许可，详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
