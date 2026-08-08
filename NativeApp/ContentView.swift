@@ -127,6 +127,7 @@ private struct PanelCard<Content: View>: View {
 private extension View {
     @ViewBuilder
     func macMCPGlass(cornerRadius: CGFloat) -> some View {
+        #if compiler(>=6.2)
         if #available(macOS 26.0, *) {
             self.glassEffect(.regular, in: .rect(cornerRadius: cornerRadius))
         } else {
@@ -135,6 +136,12 @@ private extension View {
                 .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: cornerRadius).stroke(Color(nsColor: .separatorColor).opacity(0.5)))
         }
+        #else
+        self
+            .background(.regularMaterial)
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: cornerRadius).stroke(Color(nsColor: .separatorColor).opacity(0.5)))
+        #endif
     }
 }
 
