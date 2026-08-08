@@ -27,7 +27,7 @@ jobs:
           ! grep -R -E '154\.12\.16\.173|mcp-mac\.lansuan\.cc' "dist/Mac MCP.app/Contents/Resources/runtime"
       - name: Archive build
         run: ditto -c -k --sequesterRsrc --keepParent "dist/Mac MCP.app" "Mac-MCP-arm64.zip"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Mac-MCP-arm64
           path: Mac-MCP-arm64.zip
