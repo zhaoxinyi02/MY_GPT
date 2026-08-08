@@ -9,7 +9,7 @@ SDK="$(xcrun --show-sdk-path)"
 VERSION="${MAC_MCP_VERSION:-3.0.0}"
 BUILD_NUMBER="${MAC_MCP_BUILD:-3}"
 
-"$ROOT/scripts/download-frpc.sh"
+bash "$ROOT/scripts/download-frpc.sh"
 
 rm -rf "$BUILD" "$APP"
 mkdir -p "$BUILD" "$CONTENTS/MacOS" "$CONTENTS/Resources/runtime"
