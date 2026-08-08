@@ -1,0 +1,56 @@
+name: Bug report
+description: Report a reproducible Mac MCP problem
+title: "[Bug]: "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: "Never include a full MCP URL, frp token, SSH key, cookies, or unrelated private logs."
+  - type: input
+    id: version
+    attributes:
+      label: Mac MCP version
+      placeholder: "3.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: layer
+    attributes:
+      label: Affected layer
+      options:
+        - macOS app or menu bar
+        - Local runtime
+        - frpc or frps tunnel
+        - Nginx or HTTPS
+        - ChatGPT connector
+        - Claude connector
+        - MCP tool
+        - Build or release
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Include expected and actual behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduction steps
+      placeholder: "1. ...\n2. ...\n3. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Redacted diagnostics
+      description: Include status colors, macOS version, and relevant redacted log lines.
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Privacy confirmation
+      options:
+        - label: I removed secrets, tokens, full MCP URLs, usernames, and private file contents.
+          required: true

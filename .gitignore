@@ -7,6 +7,10 @@ tmp/
 exports/
 bin/
 config/
+!config/
+config/*
+!config/examples/
+!config/examples/**
 *.pem
 *.key
 cloud_server_key
@@ -20,3 +24,8 @@ npm-debug.log*
 yarn-error.log*
 __pycache__/
 *.py[cod]
+.venv/
+
+# Legacy local icon exports kept out of the native app source set.
+app/assets/mygpt.icns
+app/assets/mygpt.iconset/

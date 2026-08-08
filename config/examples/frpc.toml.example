@@ -1,0 +1,19 @@
+serverAddr = "203.0.113.10"
+serverPort = 7000
+
+auth.method = "token"
+auth.token = "replace-with-the-same-random-token-as-frps"
+
+transport.protocol = "tcp"
+transport.tls.enable = true
+transport.dialServerTimeout = 10
+transport.heartbeatInterval = 15
+transport.heartbeatTimeout = 45
+transport.tcpMuxKeepaliveInterval = 15
+
+[[proxies]]
+name = "mac-mcp"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 8765
+remotePort = 18080

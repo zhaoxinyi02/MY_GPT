@@ -1,0 +1,19 @@
+"area: native-app":
+  - changed-files:
+      - any-glob-to-any-file: "NativeApp/**"
+"area: documentation":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "**/*.md"
+          - "docs/**"
+"area: build":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "scripts/**"
+          - ".github/workflows/**"
+"area: infrastructure":
+  - changed-files:
+      - any-glob-to-any-file: "config/examples/**"
+"area: assets":
+  - changed-files:
+      - any-glob-to-any-file: "app/assets/**"

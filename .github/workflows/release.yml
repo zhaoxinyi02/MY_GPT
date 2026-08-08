@@ -1,0 +1,35 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-14
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve version
+        id: version
+        run: echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+      - name: Build
+        run: MAC_MCP_VERSION=${{ steps.version.outputs.value }} MAC_MCP_BUILD=${{ github.run_number }} bash scripts/build-native-app.sh
+      - name: Verify and package
+        run: |
+          codesign --verify --deep --strict "dist/Mac MCP.app"
+          ditto -c -k --sequesterRsrc --keepParent "dist/Mac MCP.app" "Mac-MCP-${GITHUB_REF_NAME}-arm64.zip"
+          shasum -a 256 "Mac-MCP-${GITHUB_REF_NAME}-arm64.zip" > "Mac-MCP-${GITHUB_REF_NAME}-arm64.zip.sha256"
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "Mac-MCP-${GITHUB_REF_NAME}-arm64.zip" \
+            "Mac-MCP-${GITHUB_REF_NAME}-arm64.zip.sha256" \
+            --title "Mac MCP $GITHUB_REF_NAME" \
+            --generate-notes \
+            --verify-tag

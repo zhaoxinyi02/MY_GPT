@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-build:
+    name: Native macOS build
+    runs-on: macos-14
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate shell scripts
+        run: bash -n scripts/*.sh
+      - name: Build application
+        run: MAC_MCP_VERSION=3.0.0 MAC_MCP_BUILD=${{ github.run_number }} bash scripts/build-native-app.sh
+      - name: Verify signature and bundle safety
+        run: |
+          codesign --verify --deep --strict "dist/Mac MCP.app"
+          test ! -e "dist/Mac MCP.app/Contents/Resources/runtime/.env.local"
+          ! grep -R -E '154\.12\.16\.173|mcp-mac\.lansuan\.cc' "dist/Mac MCP.app/Contents/Resources/runtime"
+      - name: Archive build
+        run: ditto -c -k --sequesterRsrc --keepParent "dist/Mac MCP.app" "Mac-MCP-arm64.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mac-MCP-arm64
+          path: Mac-MCP-arm64.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

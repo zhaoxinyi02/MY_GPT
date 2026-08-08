@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/zhaoxinyi02/MY_GPT/security/advisories/new
+    about: Report vulnerabilities privately. Do not open a public issue.
+  - name: Setup documentation
+    url: https://github.com/zhaoxinyi02/MY_GPT/blob/master/docs/SETUP.md
+    about: Read the full deployment and troubleshooting guide first.

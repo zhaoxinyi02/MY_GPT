@@ -1,0 +1,36 @@
+name: Setup help
+description: Ask for help after following the deployment guide
+title: "[Setup]: "
+labels: ["setup", "needs-triage"]
+body:
+  - type: checkboxes
+    id: prerequisites
+    attributes:
+      label: Prerequisites
+      options:
+        - label: I have a public IPv4 server.
+          required: true
+        - label: My domain points to that server and HTTPS is valid.
+          required: true
+        - label: I read the setup guide and removed all secrets from this report.
+          required: true
+  - type: dropdown
+    id: failing
+    attributes:
+      label: First failing layer
+      options:
+        - Local health endpoint
+        - frpc login to frps
+        - Public HTTPS health endpoint
+        - MCP initialization
+        - Tool discovery
+        - Tool call
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Redacted details
+      description: Include commands and errors, replacing domains/IPs if desired and removing every credential.
+    validations:
+      required: true
